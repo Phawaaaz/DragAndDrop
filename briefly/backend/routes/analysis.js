@@ -1,13 +1,15 @@
 import { Router } from 'express';
-import Anthropic from '@anthropic-ai/sdk';
-import { streamObject } from 'ai';
-import { anthropic as aiAnthropic } from '@ai-sdk/anthropic';
+import { streamObject, generateObject } from 'ai';
+import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import { z } from 'zod';
 import { PrismaClient } from '@prisma/client';
 
 const router = Router();
-const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 const prisma = new PrismaClient();
+
+const googleProvider = createGoogleGenerativeAI({
+  apiKey: process.env.GOOGLE_GENERATIVE_AI_API_KEY,
+});
 
 const analysisSchema = z.object({
   tasks: z.array(z.object({
@@ -28,74 +30,24 @@ const analysisSchema = z.object({
 });
 
 router.post('/stream', async (req, res) => {
-  const { transcript, title, firefliesId, date, duration } = req.body;
-  if (!transcript) return res.status(400).json({ error: 'Transcript required' });
-
   try {
+    const { transcript, title, firefliesId, date, duration } = req.body;
+    console.log('--- Streaming Analysis Started for:', title, '---');
+    
+    if (!transcript) return res.status(400).json({ error: 'Transcript required' });
+
     const result = streamObject({
-      model: aiAnthropic('claude-3-5-sonnet-latest'),
+      model: googleProvider('gemini-2.0-flash'),
       schema: analysisSchema,
-      prompt: `You are a meeting intelligence assistant. Analyze this meeting transcript and extract structured information.
+      prompt: `Analyze this meeting transcript:
 Meeting: ${title}
 Transcript:
 ${transcript}`,
-      onFinish: async ({ object }) => {
-        if (!object) return;
-        
-        // Save to DB
-        try {
-          const meeting = await prisma.meeting.upsert({
-            where: { firefliesId: firefliesId || 'unknown' },
-            update: { summary: object.summary },
-            create: {
-              firefliesId: firefliesId || Date.now().toString(),
-              title: title || 'Untitled Meeting',
-              date: date || Math.floor(Date.now() / 1000),
-              duration: duration || 0,
-              summary: object.summary,
-            }
-          });
-
-          if (object.tasks?.length) {
-            await prisma.task.createMany({
-              data: object.tasks.map(t => ({
-                meetingId: meeting.id,
-                title: t.title,
-                owner: t.owner,
-                due: t.due,
-                priority: t.priority,
-                done: false
-              }))
-            });
-          }
-
-          if (object.decisions?.length) {
-            await prisma.decision.createMany({
-              data: object.decisions.map(d => ({
-                meetingId: meeting.id,
-                title: d.title,
-                context: d.context
-              }))
-            });
-          }
-
-          if (object.openQuestions?.length) {
-            await prisma.openQuestion.createMany({
-              data: object.openQuestions.map(q => ({
-                meetingId: meeting.id,
-                question: q.question,
-                raisedBy: q.raisedBy
-              }))
-            });
-          }
-        } catch (dbErr) {
-          console.error("Failed to save analysis to DB:", dbErr);
-        }
-      }
     });
 
-    result.pipeTextStreamToResponse(res);
+    return result.pipeTextStreamToResponse(res);
   } catch (err) {
+    console.error('Analysis Error:', err);
     res.status(500).json({ error: err.message });
   }
 });

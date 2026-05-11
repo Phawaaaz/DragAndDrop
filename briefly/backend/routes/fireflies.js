@@ -1,6 +1,8 @@
 import { Router } from 'express';
+import { PrismaClient } from '@prisma/client';
 
 const router = Router();
+const prisma = new PrismaClient();
 const FIREFLIES_API_URL = 'https://api.fireflies.ai/graphql';
 
 async function queryFireflies(query, variables = {}) {
@@ -19,19 +21,53 @@ async function queryFireflies(query, variables = {}) {
 
 router.get('/meetings', async (req, res) => {
   try {
-    const data = await queryFireflies(`
-      query {
-        transcripts {
-          id
-          title
-          date
-          duration
-          meeting_attendees { displayName email }
-          summary { overview action_items }
+    // 1. Fetch local uploaded meetings from Prisma (Always show these)
+    const localMeetings = await prisma.meeting.findMany({
+      orderBy: { createdAt: 'desc' }
+    });
+
+    const formattedLocalMeetings = localMeetings.map(m => {
+      let attendees = [];
+      try {
+        if (m.meeting_attendees) attendees = JSON.parse(m.meeting_attendees);
+      } catch (e) {}
+
+      return {
+        id: m.id,
+        title: m.title,
+        date: m.date || Math.floor(new Date(m.createdAt).getTime() / 1000),
+        duration: m.duration || 0,
+        meeting_attendees: attendees,
+        summary: m.summary ? { overview: m.summary, action_items: [] } : null,
+        source: 'upload'
+      };
+    });
+
+    // 2. Fetch Fireflies meetings (Wrap in try/catch to handle rate limits)
+    let firefliesTranscripts = [];
+    try {
+      const data = await queryFireflies(`
+        query {
+          transcripts {
+            id
+            title
+            date
+            duration
+            meeting_attendees { displayName email }
+            summary { overview action_items }
+          }
         }
-      }
-    `);
-    res.json(data.transcripts || []);
+      `);
+      firefliesTranscripts = data.transcripts || [];
+    } catch (firefliesErr) {
+      console.warn('Fireflies API Error (likely rate limit):', firefliesErr.message);
+      // We don't throw here, just proceed with local meetings
+    }
+
+    // 3. Combine them
+    const allMeetings = [...formattedLocalMeetings, ...firefliesTranscripts];
+    
+    res.json(allMeetings);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -39,6 +75,39 @@ router.get('/meetings', async (req, res) => {
 
 router.get('/meetings/:id', async (req, res) => {
   try {
+    const meetingId = req.params.id;
+
+    // First check if it's a local meeting in Prisma (UUID usually has length 36 or doesn't throw if not found)
+    const localMeeting = await prisma.meeting.findUnique({
+      where: { id: meetingId },
+      include: { tasks: true, decisions: true, openQuestions: true }
+    });
+
+    if (localMeeting) {
+      let attendees = [];
+      let sentences = [];
+      try {
+        if (localMeeting.meeting_attendees) attendees = JSON.parse(localMeeting.meeting_attendees);
+        if (localMeeting.sentences) sentences = JSON.parse(localMeeting.sentences);
+      } catch (e) {}
+
+      return res.json({
+        id: localMeeting.id,
+        title: localMeeting.title,
+        date: localMeeting.date || Math.floor(new Date(localMeeting.createdAt).getTime() / 1000),
+        duration: localMeeting.duration || 0,
+        meeting_attendees: attendees,
+        summary: { 
+          overview: localMeeting.summary || '', 
+          action_items: localMeeting.tasks.map(t => t.title),
+          keywords: [] 
+        },
+        sentences: sentences,
+        source: 'upload'
+      });
+    }
+
+    // If not local, try fetching from Fireflies
     const data = await queryFireflies(
       `
       query GetTranscript($id: String!) {
@@ -53,7 +122,7 @@ router.get('/meetings/:id', async (req, res) => {
         }
       }
     `,
-      { id: req.params.id }
+      { id: meetingId }
     );
     res.json(data.transcript);
   } catch (err) {

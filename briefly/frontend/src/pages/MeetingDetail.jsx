@@ -28,9 +28,16 @@ export default function MeetingDetail() {
   }, [id]);
 
   function analyze() {
-    if (!meeting) return;
+    console.log('Analyze button clicked');
+    if (!meeting) {
+      console.log('No meeting data available');
+      return;
+    }
     setError(null);
     const transcript = meeting.sentences?.map(s => `${s.speaker_name}: ${s.text}`).join('\n') || '';
+    console.log('Submitting transcript length:', transcript.length);
+    console.log('Meeting ID:', meeting.id);
+    
     submit({ 
       transcript, 
       title: meeting.title, 
@@ -154,7 +161,7 @@ export default function MeetingDetail() {
             disabled={isLoading}
             className="px-6 py-2.5 bg-brand-500 text-white rounded-xl font-medium hover:bg-brand-600 disabled:opacity-50 transition-all shadow-soft active:scale-95 text-sm"
           >
-            {isLoading ? 'Analyzing with Claude…' : 'Analyze with Claude AI'}
+            {isLoading ? 'Analyzing Meeting…' : 'Analyze Meeting'}
           </button>
         ) : (
           <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="flex gap-3">

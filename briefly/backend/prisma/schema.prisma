@@ -9,11 +9,13 @@ generator client {
 
 model Meeting {
   id              String         @id @default(uuid())
-  firefliesId     String         @unique
+  firefliesId     String?
   title           String
   date            Int
   duration        Int
   summary         String?
+  sentences       String?        // Stored as JSON string
+  meeting_attendees String?      // Stored as JSON string
   tasks           Task[]
   decisions       Decision[]
   openQuestions   OpenQuestion[]
