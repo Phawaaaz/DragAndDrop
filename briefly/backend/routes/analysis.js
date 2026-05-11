@@ -37,7 +37,7 @@ router.post('/stream', async (req, res) => {
     if (!transcript) return res.status(400).json({ error: 'Transcript required' });
 
     const result = streamObject({
-      model: googleProvider('gemini-2.0-flash'),
+      model: googleProvider('gemini-pro-latest'),
       schema: analysisSchema,
       prompt: `Analyze this meeting transcript:
 Meeting: ${title}
