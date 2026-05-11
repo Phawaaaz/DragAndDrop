@@ -22,7 +22,7 @@ export default function Dashboard() {
   const recent = meetings.slice(0, 5);
 
   return (
-    <div className="p-8">
+    <div className="p-4 md:p-8">
       <h1 className="text-2xl font-bold text-gray-900 mb-1">Dashboard</h1>
       <p className="text-gray-500 mb-8">Your meeting intelligence overview</p>
 
@@ -32,7 +32,7 @@ export default function Dashboard() {
         </div>
       )}
 
-      <div className="grid grid-cols-3 gap-5 mb-8">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 md:gap-5 mb-8">
         <StatCard label="Total Meetings" value={loading ? '…' : meetings.length} />
         <StatCard label="Total Minutes" value={loading ? '…' : Math.round(totalMinutes / 60)} />
         <StatCard label="This Week" value={loading ? '…' : thisWeek} />
@@ -57,7 +57,7 @@ export default function Dashboard() {
 
 function StatCard({ label, value }) {
   return (
-    <div className="bg-white border border-gray-200 rounded-xl p-5">
+    <div className="bg-white border border-gray-200 rounded-xl p-5 shadow-soft hover:shadow-md transition-shadow">
       <p className="text-sm text-gray-500 mb-1">{label}</p>
       <p className="text-3xl font-bold text-brand-500">{value}</p>
     </div>
@@ -69,10 +69,11 @@ function MeetingRow({ meeting }) {
   return (
     <Link
       to={`/meetings/${meeting.id}`}
-      className="flex items-center justify-between bg-white border border-gray-200 rounded-xl px-5 py-3.5 hover:border-brand-500 transition-colors"
+      className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-0 bg-white border border-gray-200 rounded-xl px-5 py-4 hover:border-brand-500 transition-all shadow-soft hover:shadow-promax group"
     >
       <div>
-        <p className="font-medium text-gray-900">{meeting.title}</p>
+        <p className="font-medium text-gray-900 group-hover:text-brand-600 transition-colors">{meeting.title}</p>
+
         <p className="text-sm text-gray-400">{date.toLocaleDateString()}</p>
       </div>
       <span className="text-xs text-gray-400">

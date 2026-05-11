@@ -105,7 +105,7 @@ export default function MeetingDetail() {
     <motion.div 
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      className="p-8 max-w-4xl"
+      className="p-4 md:p-8 max-w-4xl"
     >
       <AnimatePresence>
         {toast && (

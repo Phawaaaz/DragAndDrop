@@ -1,14 +1,18 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Plus } from 'lucide-react';
+import AudioUploader from '../components/AudioUploader';
 
 export default function Meetings() {
   const [meetings, setMeetings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [search, setSearch] = useState('');
+  const [showUploader, setShowUploader] = useState(false);
 
-  useEffect(() => {
+  function fetchMeetings() {
+    setLoading(true);
     fetch('http://localhost:3001/api/fireflies/meetings')
       .then(r => r.json())
       .then(data => {
@@ -17,6 +21,10 @@ export default function Meetings() {
       })
       .catch(e => setError(e.message))
       .finally(() => setLoading(false));
+  }
+
+  useEffect(() => {
+    fetchMeetings();
   }, []);
 
   const filtered = meetings.filter(m =>
@@ -43,10 +51,29 @@ export default function Meetings() {
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0 }}
-      className="p-8"
+      className="p-4 md:p-8"
     >
-      <h1 className="text-2xl font-bold text-gray-900 mb-1 tracking-tight text-balance">Meetings</h1>
-      <p className="text-gray-500 mb-6 text-pretty">All your Google Meet transcripts from Fireflies</p>
+      <div className="flex items-start justify-between mb-1">
+        <h1 className="text-2xl font-bold text-gray-900 tracking-tight text-balance">Meetings</h1>
+        <button 
+          onClick={() => setShowUploader(true)}
+          className="flex items-center gap-2 px-4 py-2 bg-brand-500 text-white rounded-xl text-sm font-medium hover:bg-brand-600 transition-all shadow-soft active:scale-95"
+        >
+          <Plus size={16} />
+          Upload Recording
+        </button>
+      </div>
+      <p className="text-gray-500 mb-6 text-pretty">All your Google Meet transcripts and uploaded recordings</p>
+
+      {showUploader && (
+        <AudioUploader 
+          onClose={() => setShowUploader(false)} 
+          onUploadComplete={() => {
+            setShowUploader(false);
+            fetchMeetings();
+          }} 
+        />
+      )}
 
       <input
         type="text"

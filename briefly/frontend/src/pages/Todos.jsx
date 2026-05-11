@@ -50,7 +50,7 @@ export default function Todos() {
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0 }}
-      className="p-8"
+      className="p-4 md:p-8"
     >
       <div className="flex items-start justify-between mb-1">
         <h1 className="text-2xl font-bold text-balance text-gray-900 tracking-tight">To-Dos</h1>
