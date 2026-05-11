@@ -36,13 +36,16 @@ router.post('/stream', async (req, res) => {
     
     if (!transcript) return res.status(400).json({ error: 'Transcript required' });
 
+    const truncatedTranscript = transcript.slice(0, 15000);
+    console.log('Using truncated transcript:', truncatedTranscript.length);
+
     const result = streamObject({
-      model: googleProvider('gemini-pro-latest'),
+      model: googleProvider('gemini-1.5-flash-latest'),
       schema: analysisSchema,
-      prompt: `Analyze this meeting transcript:
+      prompt: `Analyze this meeting transcript (partially truncated):
 Meeting: ${title}
 Transcript:
-${transcript}`,
+${truncatedTranscript}`,
     });
 
     return result.pipeTextStreamToResponse(res);
