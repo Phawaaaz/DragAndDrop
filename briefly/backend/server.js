@@ -5,6 +5,7 @@ import firefliesRouter from './routes/fireflies.js';
 import analysisRouter from './routes/analysis.js';
 import notionRouter from './routes/notion.js';
 import slackRouter from './routes/slack.js';
+import tasksRouter from './routes/tasks.js';
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -16,6 +17,7 @@ app.use('/api/fireflies', firefliesRouter);
 app.use('/api/analysis', analysisRouter);
 app.use('/api/notion', notionRouter);
 app.use('/api/slack', slackRouter);
+app.use('/api/tasks', tasksRouter);
 
 app.listen(PORT, () => {
   console.log(`Briefly backend running on port ${PORT}`);

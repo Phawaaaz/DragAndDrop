@@ -1,25 +1,39 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { motion, AnimatePresence } from 'framer-motion';
 
 export default function Todos() {
   const [todos, setTodos] = useState([]);
   const [filter, setFilter] = useState('all');
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const stored = JSON.parse(localStorage.getItem('briefly_todos') || '[]');
-    setTodos(stored);
+    fetch('http://localhost:3001/api/tasks')
+      .then(res => res.json())
+      .then(data => {
+        setTodos(data);
+      })
+      .catch(err => console.error(err))
+      .finally(() => setLoading(false));
   }, []);
 
-  function toggleDone(idx) {
-    const updated = todos.map((t, i) => (i === idx ? { ...t, done: !t.done } : t));
+  async function toggleDone(id) {
+    const previous = [...todos];
+    const updated = todos.map(t => (t.id === id ? { ...t, done: !t.done } : t));
     setTodos(updated);
-    localStorage.setItem('briefly_todos', JSON.stringify(updated));
+    
+    try {
+      await fetch(`http://localhost:3001/api/tasks/${id}/toggle`, { method: 'PUT' });
+    } catch (err) {
+      console.error(err);
+      setTodos(previous); // rollback on error
+    }
   }
 
   function clearDone() {
-    const updated = todos.filter(t => !t.done);
-    setTodos(updated);
-    localStorage.setItem('briefly_todos', JSON.stringify(updated));
+    // We would need a backend route for clearDone, or just filter it locally for now.
+    // For simplicity, let's just hide them locally if there's no backend route.
+    setTodos(todos.filter(t => !t.done));
   }
 
   const filtered = todos.filter(t => {
@@ -32,9 +46,14 @@ export default function Todos() {
   const done = todos.filter(t => t.done).length;
 
   return (
-    <div className="p-8">
+    <motion.div 
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0 }}
+      className="p-8"
+    >
       <div className="flex items-start justify-between mb-1">
-        <h1 className="text-2xl font-bold text-gray-900">To-Dos</h1>
+        <h1 className="text-2xl font-bold text-balance text-gray-900 tracking-tight">To-Dos</h1>
         {done > 0 && (
           <button
             onClick={clearDone}
@@ -44,7 +63,7 @@ export default function Todos() {
           </button>
         )}
       </div>
-      <p className="text-gray-500 mb-6">
+      <p className="text-gray-500 mb-8 text-pretty">
         Action items extracted from your meetings · {pending} pending
       </p>
 
@@ -55,7 +74,7 @@ export default function Todos() {
             onClick={() => setFilter(f)}
             className={`px-3 py-1.5 rounded-lg text-sm font-medium capitalize transition-colors ${
               filter === f
-                ? 'bg-brand-500 text-white'
+                ? 'bg-brand-500 text-white shadow-soft'
                 : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'
             }`}
           >
@@ -64,8 +83,14 @@ export default function Todos() {
         ))}
       </div>
 
-      {todos.length === 0 ? (
-        <div className="bg-white border border-dashed border-gray-200 rounded-xl p-10 text-center">
+      {loading ? (
+        <p className="text-sm text-gray-400">Loading tasks...</p>
+      ) : todos.length === 0 ? (
+        <motion.div 
+          initial={{ opacity: 0, scale: 0.95 }}
+          animate={{ opacity: 1, scale: 1 }}
+          className="bg-white border border-dashed border-gray-200 rounded-2xl p-10 text-center shadow-soft"
+        >
           <p className="text-gray-400 text-sm mb-2">No to-dos yet.</p>
           <p className="text-gray-400 text-sm">
             Open a{' '}
@@ -74,67 +99,85 @@ export default function Todos() {
             </Link>{' '}
             and run the AI analysis to extract action items.
           </p>
-        </div>
+        </motion.div>
       ) : (
-        <div className="space-y-2">
-          {filtered.map((todo, i) => (
-            <div
-              key={i}
-              className={`flex items-start gap-3 bg-white border rounded-xl px-5 py-4 transition-colors ${
-                todo.done ? 'border-gray-100 opacity-60' : 'border-gray-200'
-              }`}
-            >
-              <input
-                type="checkbox"
-                checked={todo.done}
-                onChange={() => toggleDone(todos.indexOf(todo))}
-                className="mt-0.5 h-4 w-4 rounded border-gray-300 accent-brand-500 cursor-pointer"
-              />
-              <div className="flex-1 min-w-0">
-                <p
-                  className={`text-sm font-medium ${
-                    todo.done ? 'line-through text-gray-400' : 'text-gray-900'
-                  }`}
-                >
-                  {todo.title}
-                </p>
-                <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-                  {todo.owner && (
-                    <span className="text-xs text-gray-400">{todo.owner}</span>
-                  )}
-                  {todo.due && (
-                    <span className="text-xs text-gray-400">· Due {todo.due}</span>
-                  )}
-                  {todo.meeting && (
-                    <span className="text-xs text-gray-400">· "{todo.meeting}"</span>
-                  )}
+        <motion.div layout className="space-y-3">
+          <AnimatePresence mode="popLayout">
+            {filtered.map((todo) => (
+              <motion.div
+                layout
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.95 }}
+                transition={{ duration: 0.2 }}
+                key={todo.id}
+                className={`flex items-start gap-4 bg-white border rounded-2xl px-5 py-4 transition-all shadow-soft hover:shadow-promax ${
+                  todo.done ? 'border-gray-100 opacity-50 bg-gray-50/50' : 'border-gray-200'
+                }`}
+              >
+                <div className="relative flex items-center justify-center mt-1">
+                  <input
+                    type="checkbox"
+                    checked={todo.done}
+                    onChange={() => toggleDone(todo.id)}
+                    className="peer h-5 w-5 appearance-none rounded border-2 border-gray-300 checked:border-brand-500 checked:bg-brand-500 transition-colors cursor-pointer"
+                  />
+                  <svg className="absolute w-3 h-3 text-white pointer-events-none opacity-0 peer-checked:opacity-100 transition-opacity" viewBox="0 0 14 10" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M1 5L4.5 8.5L13 1" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                  </svg>
                 </div>
-              </div>
-              <PriorityBadge priority={todo.priority} />
-            </div>
-          ))}
+                
+                <div className="flex-1 min-w-0 pt-0.5">
+                  <p
+                    className={`text-sm font-medium text-pretty transition-all ${
+                      todo.done ? 'line-through text-gray-400' : 'text-gray-900'
+                    }`}
+                  >
+                    {todo.title}
+                  </p>
+                  <div className="flex items-center gap-2 mt-1.5 flex-wrap">
+                    {todo.owner && (
+                      <span className="text-xs font-medium text-gray-500 bg-gray-100 px-2 py-0.5 rounded-md">@{todo.owner}</span>
+                    )}
+                    {todo.due && (
+                      <span className="text-xs text-gray-400">Due {todo.due}</span>
+                    )}
+                    {todo.meeting && (
+                      <span className="text-xs text-gray-400 truncate max-w-[200px]">· {todo.meeting}</span>
+                    )}
+                  </div>
+                </div>
+                <div className="pt-0.5">
+                  <PriorityBadge priority={todo.priority} />
+                </div>
+              </motion.div>
+            ))}
+          </AnimatePresence>
           {filtered.length === 0 && (
-            <p className="text-gray-400 text-sm py-4">No {filter} items.</p>
+            <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-gray-400 text-sm py-4 text-center">
+              No {filter} items.
+            </motion.p>
           )}
-        </div>
+        </motion.div>
       )}
-    </div>
+    </motion.div>
   );
 }
 
 function PriorityBadge({ priority }) {
+  if (!priority) return null;
   const colors = {
-    high: 'bg-red-100 text-red-700',
-    medium: 'bg-yellow-100 text-yellow-700',
-    low: 'bg-gray-100 text-gray-600',
+    high: 'bg-red-50 text-red-600 border border-red-100',
+    medium: 'bg-yellow-50 text-yellow-600 border border-yellow-100',
+    low: 'bg-gray-50 text-gray-500 border border-gray-200',
   };
   return (
     <span
-      className={`text-xs px-2 py-0.5 rounded font-medium capitalize shrink-0 ${
-        colors[priority] || colors.medium
+      className={`text-[10px] px-2 py-1 rounded-md font-semibold tracking-wide uppercase shrink-0 ${
+        colors[priority.toLowerCase()] || colors.medium
       }`}
     >
-      {priority || 'medium'}
+      {priority}
     </span>
   );
 }

@@ -1,0 +1,51 @@
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model Meeting {
+  id              String         @id @default(uuid())
+  firefliesId     String         @unique
+  title           String
+  date            Int
+  duration        Int
+  summary         String?
+  tasks           Task[]
+  decisions       Decision[]
+  openQuestions   OpenQuestion[]
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+}
+
+model Task {
+  id          String   @id @default(uuid())
+  meeting     Meeting  @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  meetingId   String
+  title       String
+  owner       String?
+  due         String?
+  priority    String?  // 'high', 'medium', 'low'
+  done        Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Decision {
+  id          String   @id @default(uuid())
+  meeting     Meeting  @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  meetingId   String
+  title       String
+  context     String?
+}
+
+model OpenQuestion {
+  id          String   @id @default(uuid())
+  meeting     Meeting  @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  meetingId   String
+  question    String
+  raisedBy    String?
+}
