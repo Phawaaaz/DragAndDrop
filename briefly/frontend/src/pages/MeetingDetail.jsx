@@ -9,6 +9,7 @@ export default function MeetingDetail() {
   const [analyzing, setAnalyzing] = useState(false);
   const [pushing, setPushing] = useState(false);
   const [sending, setSending] = useState(false);
+  const [notionSynced, setNotionSynced] = useState(false);
   const [error, setError] = useState(null);
   const [toast, setToast] = useState(null);
 
@@ -21,6 +22,9 @@ export default function MeetingDetail() {
       })
       .catch(e => setError(e.message))
       .finally(() => setLoading(false));
+
+    const synced = JSON.parse(localStorage.getItem('briefly_notion_synced') || '[]');
+    setNotionSynced(synced.includes(id));
   }, [id]);
 
   useEffect(() => {
@@ -66,6 +70,11 @@ export default function MeetingDetail() {
       });
       const data = await res.json();
       if (data.error) throw new Error(data.error);
+      const synced = JSON.parse(localStorage.getItem('briefly_notion_synced') || '[]');
+      if (!synced.includes(id)) {
+        localStorage.setItem('briefly_notion_synced', JSON.stringify([...synced, id]));
+      }
+      setNotionSynced(true);
       showToast(`${data.pushed} tasks pushed to Notion`);
     } catch (e) {
       showToast(e.message, 'error');
@@ -155,9 +164,17 @@ export default function MeetingDetail() {
             <button
               onClick={pushToNotion}
               disabled={pushing || !analysis.tasks?.length}
-              className="px-4 py-2 bg-gray-900 text-white rounded-lg text-sm font-medium hover:bg-gray-700 disabled:opacity-40 transition-colors"
+              className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors disabled:opacity-40 ${
+                notionSynced
+                  ? 'bg-green-50 text-green-700 border border-green-200 hover:bg-green-100'
+                  : 'bg-gray-900 text-white hover:bg-gray-700'
+              }`}
             >
-              {pushing ? 'Pushing…' : `Push ${analysis.tasks?.length || 0} Tasks to Notion`}
+              {pushing
+                ? 'Pushing…'
+                : notionSynced
+                ? `Synced to Notion (${analysis.tasks?.length || 0} tasks) ✓`
+                : `Push ${analysis.tasks?.length || 0} Tasks to Notion`}
             </button>
             <button
               onClick={sendToSlack}
